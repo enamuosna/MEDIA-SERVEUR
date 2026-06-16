@@ -1,0 +1,19 @@
+# RTS — HTTPS reverse proxy in front of the control API.
+#
+# Dev / internal: `tls internal` makes Caddy mint a certificate from its own
+# local CA, so https://localhost works immediately (the browser will warn until
+# you trust Caddy's root CA from the caddy_data volume).
+#
+# Production: replace `localhost` with your real domain (e.g. regie.rts.ch),
+# remove the `tls internal` line, and Caddy will obtain and renew a trusted
+# Let's Encrypt certificate automatically.
+
+{
+	auto_https disable_redirects
+}
+
+localhost {
+	tls internal
+	encode gzip
+	reverse_proxy api:8080
+}

@@ -1,0 +1,61 @@
+<Window x:Class="RtsFieldClient.Views.LoginWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="RTS Field Client — Connexion"
+        Height="460" Width="420"
+        WindowStartupLocation="CenterScreen"
+        ResizeMode="NoResize"
+        Background="#0E1217">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    </Window.Resources>
+    <Grid Margin="28">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,24">
+            <TextBlock Text="RTS" Foreground="#E2001A" FontSize="34" FontWeight="Bold" />
+            <TextBlock Text="Studio portable — Client de terrain" Foreground="#9AA4B2" FontSize="13" />
+        </StackPanel>
+
+        <TextBlock Grid.Row="1" Text="Email" Foreground="#9AA4B2" Margin="0,0,0,4" />
+        <TextBox Grid.Row="2" Height="34" Padding="8,6"
+                 Text="{Binding Email, UpdateSourceTrigger=PropertyChanged}"
+                 Background="#1A2129" Foreground="White" BorderBrush="#2C3744" CaretBrush="White" />
+
+        <TextBlock Grid.Row="3" Text="Mot de passe" Foreground="#9AA4B2" Margin="0,14,0,4" />
+        <PasswordBox x:Name="PasswordBox" Grid.Row="4" Height="34" Padding="8,6"
+                     Background="#1A2129" Foreground="White" BorderBrush="#2C3744"
+                     PasswordChanged="PasswordBox_PasswordChanged"
+                     KeyDown="PasswordBox_KeyDown" />
+
+        <CheckBox Grid.Row="5" Margin="0,16,0,0" Foreground="#9AA4B2"
+                  IsChecked="{Binding OfflineMode}"
+                  Content="Mode démo (publier vers MediaMTX sans serveur d'authentification)" />
+
+        <TextBlock Grid.Row="6" Margin="0,12,0,0" Foreground="#FF6B6B" TextWrapping="Wrap"
+                   Text="{Binding ErrorMessage}"
+                   Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}" />
+
+        <StackPanel Grid.Row="8">
+            <Button Content="Se connecter" Height="40" Margin="0,8,0,0"
+                    Command="{Binding LoginCommand}"
+                    Background="#E2001A" Foreground="White" BorderThickness="0"
+                    FontWeight="SemiBold" Cursor="Hand" />
+            <TextBlock Margin="0,10,0,0" Foreground="#9AA4B2" FontSize="11"
+                       Text="{Binding ServerLabel}" />
+            <TextBlock Foreground="#5A6675" FontSize="11"
+                       Text="Connexion en cours…"
+                       Visibility="{Binding Busy, Converter={StaticResource BoolToVis}}" />
+        </StackPanel>
+    </Grid>
+</Window>

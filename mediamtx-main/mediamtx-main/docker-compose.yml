@@ -1,0 +1,50 @@
+services:
+  mediamtx:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: mediamtx:local
+    container_name: mediamtx
+    restart: unless-stopped
+    labels:
+      autoheal: "true"
+    # Liveness: the Control API answers on loopback (internal-auth allows api from
+    # localhost). If MediaMTX hangs, autoheal restarts it.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9997/v3/config/global/get"]
+      interval: 10s
+      timeout: 4s
+      retries: 3
+      start_period: 15s
+    # Mount your local config so you can edit it without rebuilding the image.
+    volumes:
+      - ./mediamtx.yml:/mediamtx.yml:ro
+      # DVR: recorded MP4 segments are written here and persist on the host.
+      - ./recordings:/recordings
+    ports:
+      # --- RTSP ---
+      - "8554:8554"          # RTSP
+      - "8000:8000/udp"      # RTP  (RTSP over UDP)
+      - "8001:8001/udp"      # RTCP (RTSP over UDP)
+      # --- RTMP ---
+      - "1935:1935"          # RTMP
+      # --- HLS ---
+      - "8888:8888"          # HLS
+      # --- WebRTC ---
+      - "8889:8889"          # WebRTC (HTTP signaling)
+      - "8189:8189/udp"      # WebRTC (local ICE/UDP)
+      # --- SRT ---
+      - "8890:8890/udp"      # SRT
+      # Control API (9997) and Playback (9996) are intentionally NOT published to
+      # the host: they are reachable only on the internal Docker network, through
+      # the rts-api dashboard, which is the single (admin-authenticated) entry point.
+    networks:
+      - default
+      # Join the rts-api network so MediaMTX can reach the auth webhook at
+      # http://rts-api:8080. Requires the rts-api stack to be started first.
+      - rts-api
+
+networks:
+  rts-api:
+    external: true
+    name: rts-api_default

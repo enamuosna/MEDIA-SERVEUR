@@ -1,0 +1,126 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: rts-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: rts
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      POSTGRES_DB: rts
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # No host port: PostgreSQL is reachable only on the internal Docker network.
+    labels:
+      autoheal: "true"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rts -d rts"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  api:
+    build:
+      context: .
+    image: rts-api:local
+    container_name: rts-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: "8080"
+      # Secrets come from .env (not committed). See .env.example.
+      DATABASE_URL: "postgres://rts:${POSTGRES_PASSWORD:?set in .env}@postgres:5432/rts?sslmode=disable"
+      JWT_SECRET: ${JWT_SECRET:?set in .env}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@rts.ch}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set in .env}
+      SEED_DEMO_REPORTER: ${SEED_DEMO_REPORTER:-true}
+      # Shared secret for the host-side SDI playout agent (rts-playout/).
+      OUTPUT_AGENT_TOKEN: ${OUTPUT_AGENT_TOKEN:?set in .env}
+      RECORDINGS_DIR: "/recordings"
+      # Hardening knobs (sensible defaults; override in .env).
+      LOGIN_RATE_MAX: ${LOGIN_RATE_MAX:-10}
+      LOGIN_RATE_WINDOW_SEC: ${LOGIN_RATE_WINDOW_SEC:-60}
+      RECORDINGS_RETENTION_DAYS: ${RECORDINGS_RETENTION_DAYS:-0}
+    ports:
+      # Host 8080 (IPv4) is squatted by a stray EnterpriseDB Apache (httpd), so
+      # the LAN can't reach the app there. Publish on 8081, bound to all IPv4
+      # interfaces, so other devices reach it at http://<host-LAN-IP>:8081.
+      - "0.0.0.0:8081:8080"
+    labels:
+      autoheal: "true"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 4s
+      retries: 3
+      start_period: 15s
+    # Same recordings directory as MediaMTX, so the API can list/serve/delete files.
+    volumes:
+      - ../mediamtx-main/recordings:/recordings
+    # Lets the API reach the host (and MediaMTX reach this API via host.docker.internal).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # Watchdog: restarts any container labelled autoheal=true that Docker marks
+  # UNHEALTHY (a hung-but-alive process). The per-service `restart: unless-stopped`
+  # only covers crashes/exits; this covers liveness. Watches the whole engine by
+  # label, so it also recovers MediaMTX (started from the other compose project).
+  autoheal:
+    image: willfarrell/autoheal:latest
+    container_name: rts-autoheal
+    restart: unless-stopped
+    environment:
+      AUTOHEAL_CONTAINER_LABEL: autoheal
+      AUTOHEAL_INTERVAL: "10"
+      AUTOHEAL_START_PERIOD: "30"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  # Scheduled PostgreSQL backups: gzipped pg_dump on a cron schedule, written to
+  # ./backups on the HOST (survives container/volume loss), with
+  # grandfather-father-son retention. Restore with scripts/rts-db-restore.ps1.
+  db-backup:
+    image: postgres:16-alpine
+    container_name: rts-db-backup
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGDATABASE: rts
+      PGUSER: rts
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-7}
+      # Seconds between backups (86400 = daily). First backup runs at startup.
+      BACKUP_INTERVAL_SEC: ${BACKUP_INTERVAL_SEC:-86400}
+      TZ: ${TZ:-Europe/Zurich}
+    entrypoint: ["sh", "/db-backup-loop.sh"]
+    volumes:
+      - ./backups:/backups
+      - ./scripts/db-backup-loop.sh:/db-backup-loop.sh:ro
+
+  # HTTPS termination (opt-in): `docker compose --profile tls up -d caddy`.
+  # Fronts the API on :443. With `tls internal` Caddy issues a local self-signed
+  # cert (dev/internal). For production, set your domain in Caddyfile and drop
+  # `tls internal` to get automatic Let's Encrypt certificates.
+  caddy:
+    image: caddy:2-alpine
+    container_name: rts-caddy
+    profiles: ["tls"]
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "443:443"
+      - "8443:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

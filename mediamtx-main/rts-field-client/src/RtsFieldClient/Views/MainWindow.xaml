@@ -1,0 +1,226 @@
+<Window x:Class="RtsFieldClient.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="RTS Field Client — Studio"
+        Height="640" Width="1040" MinHeight="560" MinWidth="900"
+        WindowStartupLocation="CenterScreen"
+        Background="#0E1217">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    </Window.Resources>
+
+    <Grid Margin="0">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Top bar -->
+        <Border Grid.Row="0" Background="#11161D" Padding="16,10">
+            <Grid>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="RTS" Foreground="#E2001A" FontSize="20" FontWeight="Bold" VerticalAlignment="Center" />
+                    <TextBlock Text="Field Client" Foreground="White" FontSize="16" Margin="8,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <StackPanel Margin="0,0,16,0">
+                        <TextBlock Text="{Binding ReporterText}" Foreground="White" FontSize="12" HorizontalAlignment="Right" />
+                        <TextBlock Text="{Binding StreamTargetText}" Foreground="#7E8a99" FontSize="11" HorizontalAlignment="Right" />
+                    </StackPanel>
+                    <Button Content="Déconnexion" Command="{Binding LogoutCommand}"
+                            Background="Transparent" Foreground="#9AA4B2" BorderBrush="#2C3744" BorderThickness="1"
+                            Padding="10,5" Cursor="Hand" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Main content -->
+        <Grid Grid.Row="1" Margin="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="320" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Preview (red frame when on air) -->
+            <Border Grid.Column="0" CornerRadius="4" Margin="0,0,16,0">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="Black" />
+                        <Setter Property="BorderThickness" Value="0" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsLive}" Value="True">
+                                <Setter Property="BorderBrush" Value="#E2001A" />
+                                <Setter Property="BorderThickness" Value="3" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid>
+                    <TextBlock Text="Pas d'aperçu — démarrez l'aperçu caméra ou passez à l'antenne"
+                               Foreground="#5A6675" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Image Source="{Binding PreviewImage}" Stretch="Uniform" />
+                    <!-- Prominent ON-AIR badge -->
+                    <Border CornerRadius="4" Padding="12,7"
+                            Background="#CC000000"
+                            HorizontalAlignment="Left" VerticalAlignment="Top" Margin="14"
+                            Visibility="{Binding IsStreaming, Converter={StaticResource BoolToVis}}">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="14" Height="14" Fill="{Binding StateBrush}" VerticalAlignment="Center">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsLive}" Value="True">
+                                                <DataTrigger.EnterActions>
+                                                    <BeginStoryboard Name="PulseSb">
+                                                        <Storyboard>
+                                                            <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                                             From="1" To="0.2" Duration="0:0:0.7"
+                                                                             AutoReverse="True" RepeatBehavior="Forever" />
+                                                        </Storyboard>
+                                                    </BeginStoryboard>
+                                                </DataTrigger.EnterActions>
+                                                <DataTrigger.ExitActions>
+                                                    <StopStoryboard BeginStoryboardName="PulseSb" />
+                                                </DataTrigger.ExitActions>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+                            <TextBlock Text="{Binding StateText}" Foreground="White" FontWeight="Bold"
+                                       FontSize="15" Margin="9,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <!-- Controls -->
+            <StackPanel Grid.Column="1">
+
+                <Border Background="#2A1F12" BorderBrush="#7A5A20" BorderThickness="1" CornerRadius="4"
+                        Padding="10" Margin="0,0,0,12"
+                        Visibility="{Binding ShowFfmpegWarning, Converter={StaticResource BoolToVis}}">
+                    <StackPanel>
+                        <TextBlock Text="⚠ ffmpeg introuvable" Foreground="#E6B450" FontWeight="SemiBold" />
+                        <TextBlock Text="Indiquez l'emplacement de ffmpeg.exe pour activer la capture."
+                                   Foreground="#C9A86A" TextWrapping="Wrap" FontSize="11" Margin="0,4,0,8" />
+                        <Button Content="Localiser ffmpeg…" Command="{Binding LocateFfmpegCommand}"
+                                Background="#7A5A20" Foreground="White" BorderThickness="0" Padding="8,5" Cursor="Hand" />
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Text="TYPE DE SOURCE" Foreground="#7E8a99" FontSize="11" Margin="0,0,0,4" />
+                <ComboBox ItemsSource="{Binding SourceOptions}" SelectedItem="{Binding SelectedSource}"
+                          Height="32" Padding="6,4" />
+
+                <!-- DirectShow : caméra USB / carte d'acquisition + micro -->
+                <StackPanel Visibility="{Binding IsDirectShow, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="CAMÉRA / ACQUISITION" Foreground="#7E8a99" FontSize="11" Margin="0,12,0,4" />
+                    <ComboBox ItemsSource="{Binding VideoDevices}" SelectedItem="{Binding SelectedVideoDevice}"
+                              Height="32" Padding="6,4" />
+                    <TextBlock Text="MICROPHONE" Foreground="#7E8a99" FontSize="11" Margin="0,12,0,4" />
+                    <ComboBox ItemsSource="{Binding AudioDevices}" SelectedItem="{Binding SelectedAudioDevice}"
+                              Height="32" Padding="6,4" />
+                </StackPanel>
+
+                <!-- DeckLink : carte SDI/HDMI professionnelle -->
+                <StackPanel Visibility="{Binding IsDeckLink, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="CARTE SDI/HDMI (BLACKMAGIC DECKLINK)" Foreground="#7E8a99" FontSize="11" Margin="0,12,0,4" />
+                    <ComboBox ItemsSource="{Binding DeckLinkDevices}" SelectedItem="{Binding SelectedDeckLink}"
+                              Height="32" Padding="6,4" />
+                    <TextBlock Text="Audio SDI intégré automatiquement (embedded)."
+                               Foreground="#5A6675" FontSize="10" Margin="0,4,0,0" TextWrapping="Wrap" />
+                </StackPanel>
+
+                <!-- Network : flux entrant (caméra/encodeur distant) à rediffuser -->
+                <StackPanel Visibility="{Binding IsNetwork, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="URL DE LA SOURCE RÉSEAU" Foreground="#7E8a99" FontSize="11" Margin="0,12,0,4" />
+                    <TextBox Text="{Binding NetworkUrl, UpdateSourceTrigger=PropertyChanged}"
+                             Height="32" Padding="6,4"
+                             Background="#1A2129" Foreground="White" BorderBrush="#2C3744" CaretBrush="White" />
+                    <TextBlock Text="ex. srt://cam:8890?streamid=… · rtsp://camera/stream · rtmp://…"
+                               Foreground="#5A6675" FontSize="10" Margin="0,4,0,0" TextWrapping="Wrap" />
+                </StackPanel>
+
+                <TextBlock Text="QUALITÉ DE DIFFUSION" Foreground="#7E8a99" FontSize="11" Margin="0,12,0,4" />
+                <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}"
+                          Height="32" Padding="6,4" />
+
+                <CheckBox Content="Qualité adaptative (auto selon le réseau)" IsChecked="{Binding AdaptiveQuality}"
+                          Foreground="#9AA4B2" Margin="0,10,0,0" />
+
+                <Grid Margin="0,12,0,0">
+                    <TextBlock Text="Encodeur" Foreground="#7E8a99" FontSize="12" />
+                    <TextBlock Text="{Binding EncoderName}" Foreground="#3FB950" FontSize="12"
+                               HorizontalAlignment="Right" FontWeight="SemiBold" />
+                </Grid>
+
+                <Grid Margin="0,8,0,0">
+                    <TextBlock Text="Qualité émise" Foreground="#7E8a99" FontSize="12" />
+                    <TextBlock Text="{Binding EffectiveProfileText}" Foreground="White" FontSize="12"
+                               HorizontalAlignment="Right" FontWeight="SemiBold" />
+                </Grid>
+
+                <Button Content="Actualiser les périphériques" Command="{Binding RefreshDevicesCommand}"
+                        Margin="0,16,0,0" Padding="8,6" Background="#1A2129" Foreground="#9AA4B2"
+                        BorderBrush="#2C3744" BorderThickness="1" Cursor="Hand" />
+
+                <Button Content="{Binding PreviewButtonText}" Command="{Binding TogglePreviewCommand}"
+                        Margin="0,8,0,0" Padding="8,8" Background="#1A2129" Foreground="White"
+                        BorderBrush="#2C3744" BorderThickness="1" Cursor="Hand" />
+
+                <Button Content="● PASSER À L'ANTENNE" Command="{Binding GoLiveCommand}"
+                        Margin="0,8,0,0" Padding="8,10" Background="#E2001A" Foreground="White"
+                        BorderThickness="0" FontWeight="Bold" Cursor="Hand" />
+
+                <Button Content="COUPER LE DIRECT" Command="{Binding StopCommand}"
+                        Margin="0,8,0,0" Padding="8,8" Background="#2C3744" Foreground="White"
+                        BorderThickness="0" FontWeight="SemiBold" Cursor="Hand" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Telemetry -->
+        <Border Grid.Row="2" Background="#11161D" Padding="16,10" Margin="0,0,0,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse Width="12" Height="12" Fill="{Binding StateBrush}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding StateText}" Foreground="{Binding StateBrush}"
+                               FontWeight="Bold" Margin="8,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Margin="20,0" VerticalAlignment="Center">
+                    <TextBlock Text="DÉBIT" Foreground="#5A6675" FontSize="10" />
+                    <TextBlock Text="{Binding BitrateText}" Foreground="White" FontSize="14" />
+                </StackPanel>
+                <StackPanel Grid.Column="3" Margin="20,0" VerticalAlignment="Center">
+                    <TextBlock Text="IMAGES/S" Foreground="#5A6675" FontSize="10" />
+                    <TextBlock Text="{Binding FpsText}" Foreground="White" FontSize="14" />
+                </StackPanel>
+                <StackPanel Grid.Column="4" Margin="20,0" VerticalAlignment="Center">
+                    <TextBlock Text="PERTES" Foreground="#5A6675" FontSize="10" />
+                    <TextBlock Text="{Binding DropText}" Foreground="White" FontSize="14" />
+                </StackPanel>
+                <StackPanel Grid.Column="5" Margin="20,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="DURÉE" Foreground="#5A6675" FontSize="10" />
+                    <TextBlock Text="{Binding ElapsedText}" Foreground="White" FontSize="14" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Status line -->
+        <Border Grid.Row="3" Background="#0A0D11" Padding="16,6">
+            <TextBlock Text="{Binding StatusMessage}" Foreground="#7E8a99" FontSize="11" />
+        </Border>
+    </Grid>
+</Window>

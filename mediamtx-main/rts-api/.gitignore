@@ -1,0 +1,5 @@
+# Secrets — never commit.
+.env
+
+# Database backups (may contain real data).
+backups/

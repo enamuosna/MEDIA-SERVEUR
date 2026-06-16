@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>RTS — Régie / Supervision</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23e2001a'/%3E%3Ctext x='16' y='22' font-family='Segoe UI,sans-serif' font-size='14' font-weight='700' fill='white' text-anchor='middle'%3ERTS%3C/text%3E%3C/svg%3E" />
+<style>
+  :root { --bg:#0e1217; --panel:#11161d; --line:#222b36; --muted:#7e8a99; --rts:#e2001a; --green:#3fb950; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Segoe UI,system-ui,sans-serif; background:var(--bg); color:#e6edf3; }
+  header { background:var(--panel); padding:12px 20px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); }
+  .brand b { color:var(--rts); }
+  button { cursor:pointer; border:0; border-radius:4px; padding:8px 12px; font-size:13px; }
+  .btn-rts { background:var(--rts); color:#fff; font-weight:600; }
+  .btn-ghost { background:transparent; color:var(--muted); border:1px solid var(--line); }
+  .btn-kick { background:#3a1115; color:#ff9a9a; border:1px solid #7a2530; }
+  .btn-kick:hover { background:var(--rts); color:#fff; }
+  .wrap { max-width:1400px; margin:24px auto; padding:0 20px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:20px; }
+  input { width:100%; padding:9px; background:#1a2129; border:1px solid var(--line); border-radius:4px; color:#fff; }
+  label { display:block; font-size:12px; color:var(--muted); margin:12px 0 4px; }
+  table { width:100%; border-collapse:collapse; }
+  th { text-align:left; font-size:11px; color:var(--muted); text-transform:uppercase; padding:8px; border-bottom:1px solid var(--line); }
+  td { padding:10px 8px; border-bottom:1px solid var(--line); font-size:14px; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; }
+  .on { background:var(--green); } .off { background:var(--muted); }
+  .tabs { display:flex; gap:8px; margin-bottom:16px; }
+  .tab { padding:8px 14px; border-radius:6px; background:var(--panel); border:1px solid var(--line); color:var(--muted); cursor:pointer; }
+  .tab.active { color:#fff; border-color:var(--rts); }
+  .muted { color:var(--muted); }
+  .err { color:#ff7b7b; font-size:13px; margin-top:10px; min-height:18px; }
+  .hidden { display:none; }
+  a { color:#58a6ff; }
+  .rec-group { margin-bottom:18px; }
+  .rec-group h4 { margin:0 0 6px; }
+  .formrow { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .formrow input { width:auto; flex:1; min-width:150px; }
+  .formrow select { padding:9px; background:#1a2129; border:1px solid var(--line); border-radius:4px; color:#fff; }
+  .formrow button { white-space:nowrap; }
+  code { color:#9fd3ff; }
+  .btn-sm { padding:4px 8px; font-size:12px; }
+  /* Régie multiview */
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:12px; }
+  .tile { position:relative; background:#000; border:1px solid var(--line); border-radius:6px; overflow:hidden; aspect-ratio:16 / 9; }
+  .tile video { width:100%; height:100%; object-fit:contain; background:#000; display:block; }
+  .tile-top, .tile-bot { position:absolute; left:0; right:0; padding:7px 9px; display:flex; align-items:center; gap:8px; font-size:12px; }
+  .tile-top { top:0; background:linear-gradient(to bottom, rgba(0,0,0,.78), transparent); font-weight:600; }
+  .tile-bot { bottom:0; background:linear-gradient(to top, rgba(0,0,0,.78), transparent); }
+  .tile-bot .btn-kick { margin-left:auto; }
+  .live-pill { background:var(--rts); color:#fff; font-size:10px; font-weight:700; padding:1px 6px; border-radius:3px; letter-spacing:.3px; }
+  .hls-tag { background:#5a3a1a; color:#ffcf8f; font-size:9px; font-weight:700; padding:1px 5px; border-radius:3px; letter-spacing:.3px; margin-left:4px; }
+  .tile { cursor:pointer; }
+  .fs-hint { margin-left:auto; opacity:.65; font-size:14px; }
+  .tile:fullscreen { width:100vw; height:100vh; aspect-ratio:auto; border:none; border-radius:0; }
+  .tile:-webkit-full-screen { width:100vw; height:100vh; aspect-ratio:auto; }
+  /* SDI program output */
+  .outbar { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 14px; margin-bottom:12px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; font-size:13px; }
+  .outbar select { padding:5px; background:#1a2129; border:1px solid var(--line); border-radius:4px; color:#fff; }
+  .btn-sdi { background:#16314a; color:#9fd3ff; border:1px solid #2c5a82; }
+  .btn-sdi:hover { background:#1d5fa0; color:#fff; }
+  .tile-bot .btn-sdi { margin-left:auto; }
+  .tile.on-air { box-shadow:0 0 0 2px var(--rts) inset; border-color:var(--rts); }
+  .btn-rec { background:#2a2030; color:#d9b3ff; border:1px solid #5a3a6a; }
+  .btn-rec.rec-on { background:var(--rts); color:#fff; border-color:var(--rts); }
+  .storage { background:#11161d; border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-bottom:14px; }
+  .storage-head { font-size:13px; margin-bottom:8px; }
+  .storage-track { height:10px; background:#1a2129; border-radius:5px; overflow:hidden; }
+  .storage-fill { height:100%; width:0; background:var(--green); transition:width .4s, background .4s; }
+  /* Régie alarm bar */
+  .alertbar { background:#3a1115; border-bottom:2px solid var(--rts); padding:10px 20px; display:flex; align-items:center; gap:14px; flex-wrap:wrap; font-size:13px; color:#ffd7d7; }
+  .alert-dot { width:12px; height:12px; border-radius:50%; background:var(--rts); flex:0 0 auto; animation:alertpulse 1s infinite; }
+  .alert-item { font-weight:600; }
+  @keyframes alertpulse { 0%,100% { opacity:1 } 50% { opacity:.25 } }
+  /* Icon-only action buttons */
+  .actions { white-space:nowrap; }
+  .icon-btn { display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; margin-right:4px; border-radius:6px; color:#9aa4b2; border:1px solid transparent; text-decoration:none; vertical-align:middle; transition:background .15s, color .15s, border-color .15s; }
+  .icon-btn:hover { background:#1a2129; color:#fff; border-color:var(--line); }
+  .icon-btn.danger:hover { background:#3a1115; color:#ff7b7b; border-color:#7a2530; }
+  .icon-btn.ok:hover { background:#10331c; color:var(--green); border-color:#2c6e43; }
+  .icon-btn svg { width:17px; height:17px; }
+  .icon-btn-solid { width:42px; height:38px; padding:0; display:inline-flex; align-items:center; justify-content:center; }
+  .icon-btn-solid svg { width:18px; height:18px; }
+  /* Icon buttons on the live tiles (over a dark overlay) */
+  .tile-btn { display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; padding:0; border-radius:6px; cursor:pointer; color:#e6edf3; background:rgba(255,255,255,.10); border:1px solid rgba(255,255,255,.14); transition:background .15s, color .15s, border-color .15s; }
+  .tile-btn svg { width:16px; height:16px; }
+  .tile-btn:hover { background:rgba(255,255,255,.22); }
+  .tile-bot .tile-btn.sdi { margin-left:auto; }
+  .tile-btn.sdi:hover, .tile-btn.sdi.active { background:#1d5fa0; color:#fff; border-color:#1d5fa0; }
+  .tile-btn.rec.rec-on { background:var(--rts); color:#fff; border-color:var(--rts); }
+  .tile-btn.kick:hover { background:var(--rts); color:#fff; border-color:var(--rts); }
+  /* Supervision (NOC) */
+  .noc-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:12px; margin-bottom:18px; }
+  .noc-card { background:#0f141b; border:1px solid var(--line); border-left:4px solid var(--muted); border-radius:8px; padding:13px 15px; }
+  .noc-card.up { border-left-color:var(--green); }
+  .noc-card.down { border-left-color:var(--rts); }
+  .noc-card .noc-name { font-size:14px; font-weight:600; display:flex; align-items:center; }
+  .noc-card .noc-detail { color:var(--muted); font-size:12px; margin-top:6px; }
+  .noc-card.down .noc-detail { color:#ff9a9a; }
+  .kpi-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:12px; margin-bottom:20px; }
+  .kpi { background:#0f141b; border:1px solid var(--line); border-radius:8px; padding:13px 15px; }
+  .kpi .kpi-val { font-size:25px; font-weight:700; line-height:1.1; }
+  .kpi .kpi-lbl { color:var(--muted); font-size:12px; margin-top:4px; }
+  .noc-foot { font-size:12px; color:var(--muted); margin-top:16px; line-height:1.7; }
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login" class="wrap" style="max-width:380px;">
+  <div class="card">
+    <div class="brand" style="font-size:24px;"><b>RTS</b> · Régie</div>
+    <div class="muted" style="font-size:13px;margin-top:4px;">Supervision des directs — accès chef d'édition</div>
+    <label>Email</label>
+    <input id="email" type="email" value="admin@rts.ch" />
+    <label>Mot de passe</label>
+    <input id="password" type="password" value="" onkeydown="if(event.key==='Enter')doLogin()" />
+    <button class="btn-rts" style="width:100%;margin-top:16px;" onclick="doLogin()">Se connecter</button>
+    <div id="loginErr" class="err"></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app" class="hidden">
+  <header>
+    <div class="brand" style="font-size:18px;"><b>RTS</b> Régie · Supervision</div>
+    <div>
+      <span id="who" class="muted" style="font-size:13px;margin-right:12px;"></span>
+      <button class="btn-ghost" onclick="logout()">Déconnexion</button>
+    </div>
+  </header>
+  <div id="alertBar" class="alertbar hidden"></div>
+  <div class="wrap">
+    <div class="tabs">
+      <div id="tab-live" class="tab active" onclick="showTab('live')">Directs en cours</div>
+      <div id="tab-rec" class="tab" onclick="showTab('rec')">Enregistrements (DVR)</div>
+      <div id="tab-users" class="tab" onclick="showTab('users')">Comptes</div>
+      <div id="tab-noc" class="tab" onclick="showTab('noc')">Supervision (NOC)</div>
+    </div>
+
+    <div id="view-live">
+      <div id="outbar" class="outbar"></div>
+      <div id="grid" class="grid"></div>
+      <div id="liveEmpty" class="muted" style="padding:16px 8px;">Aucun direct en cours.</div>
+    </div>
+
+    <div id="view-rec" class="card hidden">
+      <div id="storageBar" class="storage"></div>
+      <div id="recList"></div>
+      <div id="recEmpty" class="muted" style="padding:16px 8px;">Aucun enregistrement.</div>
+    </div>
+
+    <div id="view-users" class="card hidden">
+      <h3 style="margin:0 0 12px;">Créer un compte journaliste</h3>
+      <div class="formrow">
+        <input id="nu-email" type="email" placeholder="email@rts.ch" />
+        <input id="nu-pass" type="text" placeholder="mot de passe" />
+        <input id="nu-stream" type="text" placeholder="stream id (optionnel)" />
+        <select id="nu-role"><option value="reporter">reporter</option><option value="admin">admin</option></select>
+        <button class="btn-rts icon-btn-solid" title="Créer le compte" onclick="createUser()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg></button>
+      </div>
+      <div id="nu-msg" class="muted" style="margin:10px 0 0;min-height:18px;"></div>
+      <table style="margin-top:18px;">
+        <thead><tr><th>Email</th><th>Stream ID</th><th>Clé de flux</th><th>Rôle</th><th>Statut</th><th>Actions</th></tr></thead>
+        <tbody id="users"></tbody>
+      </table>
+    </div>
+
+    <div id="view-noc" class="card hidden">
+      <h3 style="margin:0 0 14px;">Supervision de la plateforme</h3>
+      <div id="nocServices" class="noc-grid"></div>
+      <div id="nocKpis" class="kpi-grid"></div>
+      <h4 style="margin:6px 0 8px;">Flux par path</h4>
+      <table>
+        <thead><tr><th>Path</th><th>État</th><th>Source</th><th>Lecteurs</th><th>Entrant (cumul)</th></tr></thead>
+        <tbody id="nocPaths"></tbody>
+      </table>
+      <div id="nocPathsEmpty" class="muted" style="padding:10px 4px;">Aucun flux.</div>
+      <div class="noc-foot">
+        Métriques Prometheus (rts-api) : <code>GET /metrics</code> avec un jeton admin.<br>
+        Métriques natives MediaMTX : <code>mediamtx:9998/metrics</code> (réseau interne).
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let token = sessionStorage.getItem('rts_token') || '';
+let myEmail = sessionStorage.getItem('rts_email') || '';
+let tab = 'live';
+let timer = null;
+const prev = {}; // path -> {bytes, t} for bitrate calc
+
+async function api(path, opts={}) {
+  opts.headers = Object.assign({ 'Authorization': 'Bearer ' + token }, opts.headers || {});
+  const res = await fetch(path, opts);
+  if (res.status === 401 || res.status === 403) { logout(); throw new Error('non autorisé'); }
+  return res;
+}
+
+async function doLogin() {
+  const email = document.getElementById('email').value.trim();
+  const password = document.getElementById('password').value;
+  document.getElementById('loginErr').textContent = '';
+  try {
+    const res = await fetch('/auth/login', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ email, password })
+    });
+    if (!res.ok) { document.getElementById('loginErr').textContent = 'Identifiants invalides.'; return; }
+    const data = await res.json();
+    if (data.role !== 'admin') { document.getElementById('loginErr').textContent = 'Accès réservé aux administrateurs.'; return; }
+    token = data.token;
+    myEmail = email;
+    sessionStorage.setItem('rts_token', token);
+    sessionStorage.setItem('rts_email', email);
+    enterApp();
+  } catch (e) { document.getElementById('loginErr').textContent = 'Erreur de connexion.'; }
+}
+
+function logout() {
+  token=''; myEmail=''; sessionStorage.removeItem('rts_token'); sessionStorage.removeItem('rts_email');
+  if (timer) clearInterval(timer);
+  if (alertTimer) clearInterval(alertTimer);
+  document.getElementById('alertBar').classList.add('hidden');
+  clearTiles();
+  document.getElementById('app').classList.add('hidden');
+  document.getElementById('login').classList.remove('hidden');
+}
+
+function enterApp() {
+  document.getElementById('who').textContent = myEmail;
+  document.getElementById('login').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+  initAudio();
+  pollAlerts();
+  if (alertTimer) clearInterval(alertTimer);
+  alertTimer = setInterval(pollAlerts, 4000);
+  showTab('live');
+}
+
+function showTab(t) {
+  tab = t;
+  ['live','rec','users','noc'].forEach(x => {
+    document.getElementById('tab-'+x).classList.toggle('active', t===x);
+    document.getElementById('view-'+x).classList.toggle('hidden', t!==x);
+  });
+  if (timer) clearInterval(timer);
+  if (t !== 'live') clearTiles();
+  if (t==='live') { refreshLive(); timer = setInterval(refreshLive, 3000); }
+  else if (t==='rec') { refreshRecordings(); refreshStorage(); timer = setInterval(refreshStorage, 4000); }
+  else if (t==='users') { refreshUsers(); }
+  else if (t==='noc') { refreshSupervision(); timer = setInterval(refreshSupervision, 4000); }
+}
+
+async function refreshLive() {
+  await refreshRec();
+  await refreshOutput();
+  refreshStreams();
+}
+
+async function refreshRec() {
+  try { recSet = new Set(await (await api('/v1/recording')).json()); } catch (e) {}
+}
+
+function uptime(iso) {
+  if (!iso) return '—';
+  let s = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime())/1000));
+  const h = Math.floor(s/3600); s%=3600; const m=Math.floor(s/60); s%=60;
+  return (h?h+'h ':'') + String(m).padStart(2,'0') + 'm ' + String(s).padStart(2,'0') + 's';
+}
+
+function bitrate(path, bytes) {
+  const now = Date.now();
+  const p = prev[path];
+  prev[path] = { bytes, t: now };
+  if (!p || now===p.t) return '—';
+  const kbps = ((bytes - p.bytes) * 8) / ((now - p.t)/1000) / 1000;
+  return kbps > 0 ? Math.round(kbps).toLocaleString('fr') + ' kb/s' : '0 kb/s';
+}
+
+// --- Régie multiview: a live WebRTC preview tile per incoming stream ---
+const WEBRTC_BASE = location.protocol + '//' + location.hostname + ':8889';
+const HLS_BASE = location.protocol + '//' + location.hostname + ':8888';
+const tiles = {}; // path -> { el, video, pc, hls, usingHls, removed }
+let sdiDevice = '';      // selected DeckLink output card
+let sdiProgram = null;   // path currently routed to SDI
+let recSet = new Set();  // paths currently being recorded (on demand)
+let alertTimer = null;
+let audioCtx = null;
+const prevAlert = {};      // separate bitrate history for the alarm poll
+let seenLive = new Set();  // paths seen live (to detect signal loss)
+const lostAt = {};
+let lastAlarmKeys = new Set();
+
+// Inline SVG action icons (Lucide/Feather style — crisp, no dependency).
+const ICON_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+const ICON_DOWNLOAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+const ICON_TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>';
+const ICON_COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+const ICON_USER_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="17" y1="8" x2="22" y2="13"/><line x1="22" y1="8" x2="17" y2="13"/></svg>';
+const ICON_USER_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/></svg>';
+const ICON_MONITOR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>';
+const ICON_RECORD = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="7"/></svg>';
+const ICON_POWER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>';
+const ICON_SWAP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>';
+
+async function refreshStreams() {
+  let list;
+  try { list = await (await api('/v1/streams')).json(); }
+  catch (e) { return; }
+
+  document.getElementById('liveEmpty').style.display = list.length ? 'none' : 'block';
+  const current = new Set(list.map(s => s.path));
+  for (const path of Object.keys(tiles))
+    if (!current.has(path)) removeTile(path);
+  for (const s of list) {
+    if (!tiles[s.path]) addTile(s);
+    updateTile(s);
+  }
+}
+
+function addTile(s) {
+  const el = document.createElement('div');
+  el.className = 'tile';
+  el.title = 'Cliquer pour le plein écran';
+  el.innerHTML =
+    '<video muted autoplay playsinline></video>' +
+    '<div class="tile-top"><span class="live-pill">● EN DIRECT</span>' +
+      '<span>' + (s.reporter || s.path) + '</span>' +
+      '<span class="fs-hint">⛶</span></div>' +
+    '<div class="tile-bot"><span class="dot on"></span><span class="t-info"></span>' +
+      '<button class="tile-btn hls" title="Forcer la lecture HLS (si l\'image reste noire)" onclick="toggleHls(\'' + s.path + '\', event)">' + ICON_SWAP + '</button>' +
+      '<button class="tile-btn sdi" title="Envoyer sur la sortie SDI (régie TV)" onclick="sendToSdi(\'' + s.path + '\', event)">' + ICON_MONITOR + '</button>' +
+      '<button class="tile-btn rec" title="Enregistrer ce direct" onclick="toggleRec(\'' + s.path + '\', event)">' + ICON_RECORD + '</button>' +
+      '<button class="tile-btn kick" title="Déconnecter de l\'antenne" onclick="kick(\'' + s.path + '\')">' + ICON_POWER + '</button></div>';
+  el.onclick = ev => tileFullscreen(s.path, ev);
+  document.getElementById('grid').appendChild(el);
+
+  const video = el.querySelector('video');
+  const rec = { el, video, pc: null, hls: null, usingHls: false, removed: false, fbTimer: null };
+  tiles[s.path] = rec;
+  startWhep(s.path, video).then(pc => {
+    rec.pc = pc;
+    if (rec.removed) { try { if (pc) pc.close(); } catch (e) {} return; }
+    if (!pc) fallbackToHls(s.path, rec); // WHEP failed outright → HLS
+  });
+  // Watchdog: WebRTC negotiated but the browser decodes no frames (e.g. an
+  // interlaced 1080i feed, which WebRTC cannot decode) → fall back to HLS.
+  rec.fbTimer = setTimeout(() => {
+    if (!rec.removed && !rec.usingHls && !isRendering(video)) fallbackToHls(s.path, rec);
+  }, 5000);
+}
+
+// isRendering reports whether the <video> is actually SHOWING a picture (not
+// just connected). Catches both "no frames decoded" and the nastier
+// "frames decoded but all black" (some browsers mis-handle interlaced 1080i
+// over WebRTC, presenting black frames) → both trigger the HLS fallback.
+function isRendering(v) {
+  if (v.videoWidth === 0 || v.readyState < 2) return false;
+  const q = v.getVideoPlaybackQuality && v.getVideoPlaybackQuality();
+  if (q && q.totalVideoFrames === 0) return false;
+  return !frameIsBlack(v);
+}
+
+// frameIsBlack samples the video into a tiny canvas and reports whether the
+// whole frame is essentially black. WebRTC MediaStream frames are not
+// cross-origin tainted, so they can be read back.
+function frameIsBlack(v) {
+  try {
+    if (!v._chk) v._chk = document.createElement('canvas');
+    const c = v._chk; c.width = 32; c.height = 18;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(v, 0, 0, 32, 18);
+    const d = ctx.getImageData(0, 0, 32, 18).data;
+    let max = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const lum = d[i] + d[i + 1] + d[i + 2];
+      if (lum > max) max = lum;
+    }
+    return max < 24; // whole frame near-black
+  } catch (e) {
+    return false; // can't sample (e.g. tainted HLS frame) → assume it's fine
+  }
+}
+
+// loadHls lazily injects MediaMTX's bundled hls.js (no external CDN / works on a
+// closed LAN). Returns a promise resolved once window.Hls is available.
+function loadHls() {
+  if (window._hlsPromise) return window._hlsPromise;
+  window._hlsPromise = new Promise((resolve, reject) => {
+    if (window.Hls) return resolve();
+    const sc = document.createElement('script');
+    sc.src = HLS_BASE + '/static/hls.min.js';
+    sc.onload = () => resolve();
+    sc.onerror = () => reject(new Error('hls.js indisponible'));
+    document.head.appendChild(sc);
+  });
+  return window._hlsPromise;
+}
+
+// toggleHls lets the operator force HLS on a tile (manual escape hatch if the
+// WebRTC tile stays black). One-way; a page reload restores WebRTC-first.
+function toggleHls(path, ev) {
+  if (ev) ev.stopPropagation();
+  const rec = tiles[path];
+  if (rec && !rec.usingHls) fallbackToHls(path, rec);
+}
+
+// fallbackToHls switches one tile from WebRTC to HLS playback (handles any feed
+// MediaMTX can mux, including interlaced broadcast 1080i).
+function fallbackToHls(path, rec) {
+  if (rec.usingHls || rec.removed) return;
+  rec.usingHls = true;
+  try { if (rec.pc) rec.pc.close(); } catch (e) {}
+  rec.pc = null;
+  const video = rec.video;
+  try { video.srcObject = null; } catch (e) {}
+  const pill = rec.el.querySelector('.live-pill');
+  if (pill && !rec.el.querySelector('.hls-tag'))
+    pill.insertAdjacentHTML('afterend', '<span class="hls-tag" title="Lecture HLS — flux entrelacé/incompatible WebRTC">HLS</span>');
+  const url = HLS_BASE + '/' + encodeURIComponent(path) + '/index.m3u8';
+  const native = function () { video.src = url; video.play().catch(() => {}); };
+  // Prefer hls.js (MSE) — Chrome/Edge/Firefox report canPlayType('...mpegurl')
+  // as "maybe" but can't actually play HLS natively (→ a stalled black tile).
+  // Native HLS is only a real option on Safari, used as the last resort.
+  loadHls().then(() => {
+    if (rec.removed) return;
+    if (window.Hls && window.Hls.isSupported()) {
+      const hls = new window.Hls({ lowLatencyMode: true, liveSyncDurationCount: 3 });
+      rec.hls = hls;
+      hls.on(window.Hls.Events.ERROR, (e, d) => {
+        if (d && d.fatal && d.type === window.Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
+      });
+      hls.loadSource(url);
+      hls.attachMedia(video);
+      hls.on(window.Hls.Events.MANIFEST_PARSED, () => video.play().catch(() => {}));
+    } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+      native(); // Safari
+    }
+  }).catch(() => {
+    if (video.canPlayType('application/vnd.apple.mpegurl')) native();
+  });
+}
+
+function updateTile(s) {
+  const t = tiles[s.path];
+  if (!t) return;
+  t.el.classList.toggle('on-air', sdiProgram === s.path);
+  const recOn = recSet.has(s.path);
+  const recBtn = t.el.querySelector('.tile-btn.rec');
+  recBtn.classList.toggle('rec-on', recOn);
+  recBtn.title = recOn ? "Arrêter l'enregistrement" : "Enregistrer ce direct";
+  t.el.querySelector('.tile-btn.sdi').classList.toggle('active', sdiProgram === s.path);
+  t.el.querySelector('.t-info').textContent =
+    proto(s.sourceType) + ' · ' + bitrate(s.path, s.inboundBytes) +
+    ' · ' + s.viewers + ' lect. · ' + uptime(s.onlineTime);
+}
+
+function removeTile(path) {
+  const t = tiles[path];
+  if (!t) return;
+  t.removed = true;
+  if (t.fbTimer) clearTimeout(t.fbTimer);
+  try { if (t.pc) t.pc.close(); } catch (e) {}
+  try { if (t.hls) t.hls.destroy(); } catch (e) {}
+  t.el.remove();
+  delete tiles[path];
+  delete prev[path];
+}
+
+function clearTiles() {
+  for (const path of Object.keys(tiles)) removeTile(path);
+}
+
+// Click a tile to view that direct full screen (Esc to return to the wall).
+function tileFullscreen(path, ev) {
+  if (ev && ev.target && ev.target.closest('button')) return; // let "Déconnecter" work
+  const t = tiles[path];
+  if (!t) return;
+  if (document.fullscreenElement) { document.exitFullscreen(); return; }
+  const el = t.el;
+  const req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+  if (req) { try { req.call(el); } catch (e) {} }
+}
+
+// --- SDI program output (régie TV via DeckLink) ---
+async function refreshOutput() {
+  let d;
+  try { d = await (await api('/v1/output')).json(); } catch (e) { return; }
+  const a = d.agent || {}, p = d.program || {};
+  const devs = a.devices || [];
+  if (!sdiDevice && devs.length) sdiDevice = devs[0];
+  sdiProgram = (p.active && p.path) ? p.path : null;
+
+  let html = '<b>Sortie SDI (régie TV)</b>'
+    + '<span><span class="dot ' + (a.online ? 'on' : 'off') + '"></span>'
+    + (a.online ? 'agent playout en ligne' : 'agent playout hors ligne') + '</span>';
+  if (devs.length)
+    html += '<span>Carte : <select onchange="sdiDevice=this.value">'
+      + devs.map(x => '<option' + (x === sdiDevice ? ' selected' : '') + '>' + x + '</option>').join('')
+      + '</select></span>';
+  else
+    html += '<span class="muted">aucune carte de sortie détectée</span>';
+  html += '<span>À l\'antenne : <b>' + (sdiProgram || '—') + '</b></span>';
+  if (sdiProgram)
+    html += '<button class="btn-kick btn-sm" onclick="clearOutput()">Couper la sortie SDI</button>';
+  if (a.error) html += '<span class="err" style="margin:0;">⚠ ' + a.error + '</span>';
+
+  document.getElementById('outbar').innerHTML = html;
+}
+
+async function sendToSdi(path, ev) {
+  if (ev) ev.stopPropagation(); // don't trigger tile fullscreen
+  try {
+    await api('/v1/output', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ path, device: sdiDevice }) });
+    refreshOutput();
+  } catch (e) {}
+}
+
+async function clearOutput() {
+  try { await api('/v1/output', { method:'DELETE' }); refreshOutput(); } catch (e) {}
+}
+
+// On-demand recording toggle (recording is NEVER automatic).
+async function toggleRec(path, ev) {
+  if (ev) ev.stopPropagation();
+  const on = recSet.has(path);
+  try {
+    await api('/v1/recording/' + encodeURIComponent(path), { method: on ? 'DELETE' : 'POST' });
+    if (on) recSet.delete(path); else recSet.add(path);
+    refreshStreams();
+  } catch (e) {}
+}
+
+// --- Régie alarms (runs every 4s regardless of tab) ---
+function bitrateKbps(path, bytes) {
+  const now = Date.now();
+  const p = prevAlert[path];
+  prevAlert[path] = { bytes, t: now };
+  if (!p || now === p.t) return null;
+  return ((bytes - p.bytes) * 8) / ((now - p.t) / 1000) / 1000;
+}
+
+async function pollAlerts() {
+  const alarms = [];
+  let streams = null, storage = null;
+  try { streams = await (await api('/v1/streams')).json(); }
+  catch (e) { alarms.push({ k: 'svc', t: '⚠ Service injoignable (MediaMTX / API)' }); }
+  try { storage = await (await api('/v1/storage')).json(); } catch (e) {}
+
+  if (storage && storage.percent >= 90)
+    alarms.push({ k: 'disk', t: '⚠ Disque presque plein — ' + storage.percent + '% (' + fmtSize(storage.free) + ' libres)' });
+
+  if (streams) {
+    const liveNow = new Set();
+    for (const s of streams) {
+      if (!s.online) continue;
+      liveNow.add(s.path);
+      const kbps = bitrateKbps(s.path, s.inboundBytes);
+      if (kbps !== null && kbps < 200)
+        alarms.push({ k: 'deg-' + s.path, t: '⚠ Flux « ' + (s.reporter || s.path) + ' » dégradé — ' + Math.round(kbps) + ' kb/s' });
+    }
+    for (const p of seenLive) if (!liveNow.has(p)) lostAt[p] = Date.now();
+    for (const p of liveNow) delete lostAt[p];
+    seenLive = liveNow;
+    const now = Date.now();
+    for (const p in lostAt) {
+      if (now - lostAt[p] < 20000) alarms.push({ k: 'lost-' + p, t: '🔴 Signal perdu : ' + p + ' — bascule sur la mire de secours' });
+      else delete lostAt[p];
+    }
+  }
+  renderAlerts(alarms);
+}
+
+function renderAlerts(alarms) {
+  const bar = document.getElementById('alertBar');
+  if (!bar) return;
+  if (!alarms.length) { bar.classList.add('hidden'); bar.innerHTML = ''; lastAlarmKeys = new Set(); return; }
+  bar.classList.remove('hidden');
+  bar.innerHTML = '<span class="alert-dot"></span>' + alarms.map(a => '<span class="alert-item">' + a.t + '</span>').join('');
+  const keys = new Set(alarms.map(a => a.k));
+  let isNew = false;
+  for (const k of keys) if (!lastAlarmKeys.has(k)) { isNew = true; break; }
+  lastAlarmKeys = keys;
+  if (isNew) beep();
+}
+
+// Browsers block Web Audio until a user gesture. Create/resume the context on
+// the first interaction (clicks/keys), so the alarm beep works without the
+// "AudioContext was not allowed to start" console warnings.
+function initAudio() {
+  const unlock = () => {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    } catch (e) {}
+  };
+  window.addEventListener('pointerdown', unlock);
+  window.addEventListener('keydown', unlock);
+}
+function beep() {
+  if (!audioCtx || audioCtx.state !== 'running') return; // not unlocked yet
+  try {
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = 'square'; o.frequency.value = 880; o.connect(g); g.connect(audioCtx.destination);
+    g.gain.value = 0.06; o.start(); o.stop(audioCtx.currentTime + 0.25);
+  } catch (e) {}
+}
+
+function iceComplete(pc) {
+  return new Promise(res => {
+    if (pc.iceGatheringState === 'complete') return res();
+    const done = () => {
+      if (pc.iceGatheringState === 'complete') { pc.removeEventListener('icegatheringstatechange', done); res(); }
+    };
+    pc.addEventListener('icegatheringstatechange', done);
+    setTimeout(res, 1500); // fallback: don't block on slow/no candidates
+  });
+}
+
+// WHEP (WebRTC-HTTP Egress Protocol) reader against MediaMTX :8889/<path>/whep
+async function startWhep(path, video) {
+  try {
+    const pc = new RTCPeerConnection();
+    pc.addTransceiver('video', { direction: 'recvonly' });
+    pc.addTransceiver('audio', { direction: 'recvonly' });
+    pc.ontrack = e => { if (video.srcObject !== e.streams[0]) video.srcObject = e.streams[0]; };
+    await pc.setLocalDescription(await pc.createOffer());
+    await iceComplete(pc);
+    const res = await fetch(WEBRTC_BASE + '/' + encodeURIComponent(path) + '/whep', {
+      method: 'POST', headers: { 'Content-Type': 'application/sdp' }, body: pc.localDescription.sdp
+    });
+    if (!res.ok) throw new Error('WHEP ' + res.status);
+    await pc.setRemoteDescription({ type: 'answer', sdp: await res.text() });
+    return pc;
+  } catch (e) {
+    return null;
+  }
+}
+
+function proto(t) {
+  return ({srtConn:'SRT', rtspSession:'RTSP', rtspsSession:'RTSPS', rtmpConn:'RTMP', webRTCSession:'WebRTC'})[t] || t;
+}
+
+async function kick(path) {
+  if (!confirm('Déconnecter le flux « ' + path + ' » de l\'antenne ?')) return;
+  try {
+    const res = await api('/v1/streams/' + encodeURIComponent(path) + '/kick', { method:'POST' });
+    if (!res.ok) { const e = await res.json().catch(()=>({})); alert('Échec : ' + (e.error||res.status)); }
+    refreshStreams();
+  } catch (e) {}
+}
+
+function fmtSize(b) {
+  if (b >= 1e9) return (b/1e9).toFixed(2) + ' Go';
+  if (b >= 1e6) return (b/1e6).toFixed(1) + ' Mo';
+  if (b >= 1e3) return Math.round(b/1e3) + ' Ko';
+  return b + ' o';
+}
+
+async function refreshRecordings() {
+  try {
+    const groups = await (await api('/v1/recordings')).json();
+    document.getElementById('recEmpty').style.display = groups.length ? 'none' : 'block';
+    document.getElementById('recList').innerHTML = groups.map(g => {
+      const base = p => '/v1/recordings/download?path=' + encodeURIComponent(g.path) + '&file=' + encodeURIComponent(p) + '&token=' + encodeURIComponent(token);
+      return `
+      <div class="rec-group">
+        <h4>${g.reporter || g.path}
+          <span class="muted">· /${g.path} · ${g.files.length} fichier(s) · ${fmtSize(g.total)}</span>
+          <button class="btn-kick btn-sm" style="margin-left:10px;" onclick="deleteRecPath('${g.path}')">Tout supprimer</button>
+        </h4>
+        <table><thead><tr><th>Fichier</th><th>Date</th><th>Taille</th><th>Actions</th></tr></thead><tbody>
+        ${g.files.map(f => `<tr>
+            <td><code>${f.name}</code></td>
+            <td>${new Date(f.modified).toLocaleString('fr')}</td>
+            <td>${fmtSize(f.size)}</td>
+            <td class="actions">
+              <a class="icon-btn" title="Lire" href="${base(f.name)}" target="_blank">${ICON_PLAY}</a>
+              <a class="icon-btn" title="Télécharger" href="${base(f.name)}&dl=1">${ICON_DOWNLOAD}</a>
+              <a class="icon-btn danger" title="Supprimer" href="#" onclick="deleteRecFile('${g.path}','${f.name}');return false;">${ICON_TRASH}</a>
+            </td>
+          </tr>`).join('')}
+        </tbody></table>
+      </div>`;
+    }).join('');
+  } catch (e) {}
+}
+
+async function deleteRecFile(path, file) {
+  if (!confirm("Supprimer l'enregistrement « " + file + " » ?")) return;
+  try { await api('/v1/recordings/' + encodeURIComponent(path) + '/' + encodeURIComponent(file), { method:'DELETE' }); refreshRecordings(); refreshStorage(); } catch (e) {}
+}
+
+async function deleteRecPath(path) {
+  if (!confirm('Supprimer TOUS les enregistrements de « ' + path + ' » ?')) return;
+  try { await api('/v1/recordings/' + encodeURIComponent(path), { method:'DELETE' }); refreshRecordings(); refreshStorage(); } catch (e) {}
+}
+
+// Real-time disk usage of the recordings volume.
+async function refreshStorage() {
+  let d;
+  try { d = await (await api('/v1/storage')).json(); } catch (e) { return; }
+  const bar = document.getElementById('storageBar');
+  if (!bar) return;
+  const col = d.percent >= 90 ? '#e2001a' : (d.percent >= 75 ? '#e2a300' : '#3fb950');
+  bar.innerHTML =
+    '<div class="storage-head"><b>Stockage</b> <span class="muted">· '
+    + fmtSize(d.used) + ' / ' + fmtSize(d.total) + ' utilisés · '
+    + fmtSize(d.free) + ' libres · enregistrements ' + fmtSize(d.recordings)
+    + ' · ' + d.percent + '%</span></div>'
+    + '<div class="storage-track"><div class="storage-fill" style="width:' + d.percent + '%;background:' + col + '"></div></div>';
+}
+
+async function refreshSupervision() {
+  let s;
+  try { s = await (await api('/v1/supervision')).json(); } catch (e) { return; }
+
+  document.getElementById('nocServices').innerHTML = (s.components || []).map(c =>
+    '<div class="noc-card ' + (c.up ? 'up' : 'down') + '">'
+    + '<div class="noc-name"><span class="dot ' + (c.up ? 'on' : 'off') + '"></span>' + c.name + '</div>'
+    + '<div class="noc-detail">' + (c.up ? '' : '⚠ ') + (c.detail || '') + '</div></div>'
+  ).join('');
+
+  const kpis = [
+    ['Directs actifs', s.streams],
+    ['Lecteurs', s.readers],
+    ['Stockage', (s.disk ? s.disk.percent : 0) + ' %'],
+    ['Agent SDI', s.agentOnline ? 'en ligne' : 'hors ligne'],
+    ['À l’antenne', s.program || '—'],
+  ];
+  document.getElementById('nocKpis').innerHTML = kpis.map(([l, v]) =>
+    '<div class="kpi"><div class="kpi-val">' + v + '</div><div class="kpi-lbl">' + l + '</div></div>'
+  ).join('');
+
+  const paths = s.paths || [];
+  document.getElementById('nocPathsEmpty').classList.toggle('hidden', paths.length > 0);
+  document.getElementById('nocPaths').innerHTML = paths.map(p =>
+    '<tr><td><code>' + p.path + '</code></td>'
+    + '<td><span class="dot ' + (p.online ? 'on' : 'off') + '"></span>' + (p.online ? 'en ligne' : 'hors ligne') + '</td>'
+    + '<td>' + (p.source || '—') + '</td>'
+    + '<td>' + p.readers + '</td>'
+    + '<td>' + fmtSize(p.inboundBytes) + '</td></tr>'
+  ).join('');
+}
+
+async function refreshUsers() {
+  try {
+    const res = await api('/v1/users');
+    const users = await res.json();
+    document.getElementById('users').innerHTML = users.map(u => {
+      const self = u.email === myEmail;
+      const actions = self ? '<span class="muted">—</span>' : `
+        <a class="icon-btn ${u.active?'':'ok'}" title="${u.active?'Désactiver le compte':'Activer le compte'}" href="#" onclick="toggleActive('${u.id}', ${u.active});return false;">${u.active?ICON_USER_X:ICON_USER_CHECK}</a>
+        <a class="icon-btn danger" title="Supprimer le compte" href="#" onclick="deleteUser('${u.id}','${u.email}');return false;">${ICON_TRASH}</a>`;
+      return `<tr>
+        <td>${u.email}${self?' <span class="muted">(vous)</span>':''}</td>
+        <td>${u.streamId}</td>
+        <td><code>${u.streamKey.slice(0,10)}…</code>
+            <a class="icon-btn" title="Copier la clé de flux" href="#" onclick="copyKey('${u.streamKey}');return false;">${ICON_COPY}</a></td>
+        <td>${u.role}</td>
+        <td><span class="dot ${u.active?'on':'off'}"></span>${u.active?'actif':'inactif'}</td>
+        <td class="actions">${actions}</td>
+      </tr>`;
+    }).join('');
+  } catch (e) {}
+}
+
+function copyKey(k) { navigator.clipboard.writeText(k).then(()=>{}, ()=>{}); }
+
+async function createUser() {
+  const email = document.getElementById('nu-email').value.trim();
+  const password = document.getElementById('nu-pass').value;
+  const streamId = document.getElementById('nu-stream').value.trim();
+  const role = document.getElementById('nu-role').value;
+  const msg = document.getElementById('nu-msg');
+  if (!email || !password) { msg.textContent = 'Email et mot de passe requis.'; return; }
+  try {
+    const res = await api('/v1/users', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ email, password, streamId, role })
+    });
+    if (res.status === 201) {
+      const u = await res.json();
+      msg.innerHTML = '✓ Compte créé : <b>'+u.email+'</b> · stream id <b>'+u.streamId+'</b> · clé <code>'+u.streamKey+'</code>';
+      document.getElementById('nu-email').value=''; document.getElementById('nu-pass').value=''; document.getElementById('nu-stream').value='';
+      refreshUsers();
+    } else {
+      const e = await res.json().catch(()=>({}));
+      msg.textContent = 'Échec : ' + (e.error || ('HTTP '+res.status));
+    }
+  } catch (e) {}
+}
+
+async function toggleActive(id, active) {
+  try {
+    await api('/v1/users/' + id, { method:'PATCH', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ active: !active }) });
+    refreshUsers();
+  } catch (e) {}
+}
+
+async function deleteUser(id, email) {
+  if (!confirm('Supprimer le compte « ' + email + ' » ?')) return;
+  try { await api('/v1/users/' + id, { method:'DELETE' }); refreshUsers(); } catch (e) {}
+}
+
+if (token) enterApp();
+</script>
+</body>
+</html>
